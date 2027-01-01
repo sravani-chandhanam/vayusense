@@ -204,6 +204,7 @@ try:
     df["aqi"] = pd.to_numeric(df["aqi"], errors="coerce")
 
     df = df.dropna(subset=["reading_date", "aqi"])
+    available_data = df
 
     st.sidebar.markdown(
         '<div class="brand-mark">Vayu<span>Sense</span></div>',
@@ -246,7 +247,22 @@ try:
         )
         st.caption(f"Source: {source}")
 
-    if page == "Overview":
+    if df.empty:
+        if selected_city != "All" and selected_year != "All":
+            city_years = sorted(
+                available_data.loc[
+                    available_data["city_name"] == selected_city,
+                    "reading_date"
+                ].dt.year.unique()
+            )
+            available_years = ", ".join(str(year) for year in city_years)
+            st.info(
+                f"No readings are available for {selected_city} in {selected_year}. "
+                f"Available years: {available_years}."
+            )
+        else:
+            st.info("No readings match the selected filters.")
+    elif page == "Overview":
         col1, col2, col3, col4 = st.columns(4)
 
         col1.metric("Total Readings", f"{len(df):,}")
@@ -370,21 +386,25 @@ try:
                     na=False
                 )
             )
+            matches = matches.astype(bool)
             display_df = display_df.loc[matches.any(axis=1)]
 
         st.caption(f"Showing {len(display_df):,} of {len(df):,} readings")
-        st.dataframe(
-            display_df,
-            width="stretch",
-            hide_index=True,
-            height=560
-        )
-        st.download_button(
-            "Download visible data as CSV",
-            display_df.to_csv(index=False).encode("utf-8"),
-            "vayusense_filtered_data.csv",
-            "text/csv",
-            width="stretch"
-        )
+        if display_df.empty:
+            st.info("No readings match your search. Try different terms or adjust the filters.")
+        else:
+            st.dataframe(
+                display_df,
+                width="stretch",
+                hide_index=True,
+                height=560
+            )
+            st.download_button(
+                "Download visible data as CSV",
+                display_df.to_csv(index=False).encode("utf-8"),
+                "vayusense_filtered_data.csv",
+                "text/csv",
+                width="stretch"
+            )
 except Exception as e:
     st.error(f"Dashboard error: {e}")
