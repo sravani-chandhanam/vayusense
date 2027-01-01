@@ -14,14 +14,29 @@ st.set_page_config(
 st.title("🌍 VayuSense")
 st.subheader("Air Quality Monitoring & Analytics Dashboard")
 
-# Load data from MySQL locally or CSV on Streamlit Cloud
+
 @st.cache_data(ttl=300)
 def load_data():
 
     if os.getenv("VAYUSENSE_MODE") == "cloud":
+
         df = pd.read_csv("data/processed/air_quality_cleaned.csv")
 
+        df = df.rename(columns={
+            "City": "city_name",
+            "Date": "reading_date",
+            "AQI": "aqi",
+            "AQI_Bucket": "aqi_bucket",
+            "PM2.5": "pm25",
+            "PM10": "pm10",
+            "NO2": "no2",
+            "SO2": "so2",
+            "CO": "co",
+            "O3": "o3"
+        })
+
     else:
+
         conn = mysql.connector.connect(
             host="localhost",
             user="root",
@@ -55,14 +70,17 @@ def load_data():
 try:
     df = load_data()
 
-    df["reading_date"] = pd.to_datetime(df["reading_date"])
+    df["reading_date"] = pd.to_datetime(df["reading_date"], errors="coerce")
+    df["aqi"] = pd.to_numeric(df["aqi"], errors="coerce")
+
+    df = df.dropna(subset=["reading_date", "aqi"])
 
     st.sidebar.header("Dashboard Filters")
 
     cities = ["All"] + sorted(df["city_name"].dropna().unique().tolist())
     selected_city = st.sidebar.selectbox("Select City", cities)
 
-    years = sorted(df["reading_date"].dt.year.dropna().unique().tolist())
+    years = sorted(df["reading_date"].dt.year.unique().tolist())
     selected_year = st.sidebar.selectbox("Select Year", ["All"] + years)
 
     if selected_city != "All":
@@ -92,6 +110,7 @@ try:
         y="aqi",
         title="Daily Average AQI Trend"
     )
+
     st.plotly_chart(fig, use_container_width=True)
 
     st.subheader("AQI Category Distribution")
@@ -105,13 +124,17 @@ try:
         values="Count",
         title="AQI Category Distribution"
     )
+
     st.plotly_chart(fig, use_container_width=True)
 
     st.subheader("Pollutant Analysis")
 
     pollutants = ["pm25", "pm10", "no2", "so2", "co", "o3"]
 
-    pollutant_data = df[pollutants].mean().reset_index()
+    pollutant_data = df[pollutants].apply(
+        pd.to_numeric, errors="coerce"
+    ).mean().reset_index()
+
     pollutant_data.columns = ["Pollutant", "Average Concentration"]
 
     fig = px.bar(
@@ -120,6 +143,7 @@ try:
         y="Average Concentration",
         title="Average Pollutant Concentrations"
     )
+
     st.plotly_chart(fig, use_container_width=True)
 
     st.subheader("City-wise Average AQI")
@@ -133,6 +157,7 @@ try:
         y="aqi",
         title="Average AQI by City"
     )
+
     st.plotly_chart(fig, use_container_width=True)
 
     st.subheader("Raw Data")
