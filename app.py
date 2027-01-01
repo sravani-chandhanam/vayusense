@@ -1,8 +1,9 @@
 
 import streamlit as st
 import pandas as pd
-import mysql.connector
 import plotly.express as px
+import os
+import mysql.connector
 
 st.set_page_config(
     page_title="VayuSense",
@@ -13,35 +14,43 @@ st.set_page_config(
 st.title("🌍 VayuSense")
 st.subheader("Air Quality Monitoring & Analytics Dashboard")
 
+# Load data from MySQL locally or CSV on Streamlit Cloud
 @st.cache_data(ttl=300)
 def load_data():
-    conn = mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password=st.secrets["mysql"]["password"],
-        database="vayusense_db"
-    )
 
-    query = """
-    SELECT
-        c.city_name,
-        a.reading_date,
-        a.aqi,
-        a.aqi_bucket,
-        a.pm25,
-        a.pm10,
-        a.no2,
-        a.so2,
-        a.co,
-        a.o3
-    FROM air_quality_readings a
-    JOIN cities c ON a.city_id = c.city_id
-    WHERE a.aqi IS NOT NULL
-    """
+    if os.getenv("VAYUSENSE_MODE") == "cloud":
+        df = pd.read_csv("data/processed/air_quality_cleaned.csv")
 
-    df = pd.read_sql(query, conn)
-    conn.close()
+    else:
+        conn = mysql.connector.connect(
+            host="localhost",
+            user="root",
+            password=st.secrets["mysql"]["password"],
+            database="vayusense_db"
+        )
+
+        query = """
+        SELECT
+            c.city_name,
+            a.reading_date,
+            a.aqi,
+            a.aqi_bucket,
+            a.pm25,
+            a.pm10,
+            a.no2,
+            a.so2,
+            a.co,
+            a.o3
+        FROM air_quality_readings a
+        JOIN cities c ON a.city_id = c.city_id
+        WHERE a.aqi IS NOT NULL
+        """
+
+        df = pd.read_sql(query, conn)
+        conn.close()
+
     return df
+
 
 try:
     df = load_data()
@@ -53,7 +62,7 @@ try:
     cities = ["All"] + sorted(df["city_name"].dropna().unique().tolist())
     selected_city = st.sidebar.selectbox("Select City", cities)
 
-    years = sorted(df["reading_date"].dt.year.unique())
+    years = sorted(df["reading_date"].dt.year.dropna().unique().tolist())
     selected_year = st.sidebar.selectbox("Select Year", ["All"] + years)
 
     if selected_city != "All":
@@ -127,6 +136,7 @@ try:
     st.plotly_chart(fig, use_container_width=True)
 
     st.subheader("Raw Data")
+
     st.dataframe(df, use_container_width=True)
 
     st.download_button(
