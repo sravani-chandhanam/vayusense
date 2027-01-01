@@ -1,0 +1,5 @@
+season,total_readings,average_aqi,maximum_aqi,minimum_aqi
+Winter,6243,220.61,2049.0,26.0
+Pre-Monsoon,7069,147.67,1459.0,14.0
+Monsoon,7713,115.56,1842.0,14.0
+Post-Monsoon,3825,215.47,1747.0,13.0
