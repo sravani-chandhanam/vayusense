@@ -4,7 +4,7 @@
 
 ## 🚀 Live Dashboard
 
-🔗 **Live Application:** [Add Your Public Streamlit App URL Here]
+🔗 **Live Application:** https://sravani-chandhanam-vayusense-app-fz0umt.streamlit.app/
 
 🔗 **GitHub Repository:** https://github.com/sravani-chandhanam/vayusense
 
